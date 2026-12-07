@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Road Crowd Detector - Smart Road Flow Analysis</title>
+  
+  <!-- Favicon & Fonts -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-dark">
+  <!-- Top App Navigation Bar -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="app-logo">
+        <div class="radar-pulse"></div>
+        <i class="fa-solid fa-satellite-dish"></i>
+      </div>
+      <div class="app-title-group">
+        <h1 class="app-title">ROAD CROWD DETECTOR</h1>
+        <span class="app-subtitle">Smart Road Flow Analysis & GPS Congestion Detection System</span>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <!-- Mode Tabs -->
+      <div class="nav-tabs">
+        <button class="nav-tab active" data-view="driver-view">
+          <i class="fa-solid fa-car-side"></i> <span>Driver Cockpit</span>
+        </button>
+        <button class="nav-tab" data-view="ops-view">
+          <i class="fa-solid fa-tower-broadcast"></i> <span>Traffic Ops Center</span>
+        </button>
+        <button class="nav-tab" data-view="analytics-view">
+          <i class="fa-solid fa-chart-line"></i> <span>Analytics & Metrics</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <!-- Google Maps Platform Status Badge -->
+      <div class="google-badge-pill" id="btn-open-google-settings" title="Click to view Google Maps settings & API status">
+        <i class="fa-brands fa-google text-cyan"></i>
+        <span>Google Live Map</span>
+        <span class="live-dot"></span>
+      </div>
+
+      <div class="status-pill connected" id="system-status-pill">
+        <span class="dot"></span>
+        <span class="status-text">ONLINE</span>
+      </div>
+      <div class="crowd-count-badge" title="Active crowd-participating vehicles">
+        <i class="fa-solid fa-users"></i>
+        <span id="active-crowd-count">24</span> nodes
+      </div>
+      <button class="btn-icon" id="btn-sound-toggle" title="Toggle Voice & Audio Alerts">
+        <i class="fa-solid fa-volume-high"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Notification Banner / Reroute Recommendation Pop-down -->
+  <div class="alert-banner-container" id="reroute-alert-banner">
+    <div class="alert-banner warning">
+      <div class="alert-icon-wrap">
+        <i class="fa-solid fa-triangle-exclamation pulse-anim"></i>
+      </div>
+      <div class="alert-content">
+        <div class="alert-headline">
+          <span class="badge-danger">CONGESTION DETECTED</span>
+          <span class="alert-title" id="alert-title-text">Sudden Speed Drop on B.D. Road, Chitradurga</span>
+        </div>
+        <p class="alert-desc" id="alert-desc-text">
+          Multiple vehicles report average speeds under 10 km/h (82% speed drop). Estimated delay: +16 mins.
+        </p>
+        <div class="alert-recommendation">
+          <i class="fa-solid fa-route"></i>
+          <strong>Alternative Route Recommended:</strong>
+          <span id="alert-alt-name">NH-48 Chitradurga Western Bypass</span>
+          <span class="time-savings-tag" id="alert-time-saved">-14 MINS</span>
+        </div>
+      </div>
+      <div class="alert-actions">
+        <button class="btn btn-primary" id="btn-accept-reroute">
+          <i class="fa-solid fa-arrows-split-up-and-left"></i> Accept Reroute
+        </button>
+        <button class="btn btn-secondary" id="btn-dismiss-alert">
+          Dismiss
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container Viewports -->
+  <main class="app-main">
+    
+    <!-- LEFT PANEL: Driver Cockpit / Controls / HUD -->
+    <aside class="driver-hud-panel" id="driver-hud-panel">
+      
+      <!-- Turn-by-Turn Card -->
+      <div class="card tbt-card">
+        <div class="tbt-icon-col">
+          <i class="fa-solid fa-arrow-turn-up" id="tbt-turn-icon"></i>
+        </div>
+        <div class="tbt-info-col">
+          <div class="tbt-distance" id="tbt-distance">450 m</div>
+          <div class="tbt-instruction" id="tbt-instruction">Continue on Fort Road – Gandhi Circle</div>
+          <div class="tbt-next-road" id="tbt-next-road">Approaching B.D. Road, Chitradurga</div>
+        </div>
+        <div class="tbt-eta-col">
+          <div class="eta-time" id="driver-eta-time">14 min</div>
+          <div class="eta-dist" id="driver-eta-dist">12.9 km</div>
+        </div>
+      </div>
+
+      <!-- Real-time Speedometer Component (Module 3) -->
+      <div class="card speedometer-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-gauge-high"></i> GPS SPEEDOMETER</span>
+          <div class="speed-unit-toggle">
+            <button class="unit-btn active" id="unit-kmh">KM/H</button>
+            <button class="unit-btn" id="unit-mph">MPH</button>
+          </div>
+        </div>
+        
+        <div class="speedometer-container">
+          <canvas id="speedometer-canvas" width="300" height="230"></canvas>
+          <div class="speedometer-digital-overlay">
+            <div class="digital-speed" id="digital-speed-val">0</div>
+            <div class="digital-unit" id="digital-speed-unit">KM/H</div>
+            <div class="speed-condition-badge status-freeflow" id="speed-status-badge">FREE FLOW</div>
+          </div>
+        </div>
+
+        <div class="speedometer-meta-grid">
+          <div class="meta-item">
+            <span class="meta-label">SPEED LIMIT</span>
+            <span class="meta-val speed-limit-sign" id="speed-limit-val">70</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">CURRENT ROAD</span>
+            <span class="meta-val" id="current-road-name">Chitradurga Fort Rd</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">VEHICLE TYPE</span>
+            <span class="meta-val text-info" id="hud-vehicle-type-label"><i class="fa-solid fa-car-side"></i> Car</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drive & GPS Controls (Module 2 & 4) -->
+      <div class="card controls-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-sliders"></i> SIMULATION & GPS CONTROLS</span>
+          <span class="gps-mode-badge" id="gps-source-badge">SIMULATED GPS</span>
+        </div>
+
+        <div class="control-row">
+          <button class="btn btn-action" id="btn-toggle-drive">
+            <i class="fa-solid fa-play"></i> <span id="drive-btn-text">Start Drive</span>
+          </button>
+          <button class="btn btn-outline" id="btn-toggle-real-gps" title="Switch between Device GPS and Route Simulation">
+            <i class="fa-solid fa-location-crosshairs"></i> Use Real GPS
+          </button>
+          <button class="btn btn-outline" id="btn-reset-drive" title="Reset Vehicle to Start">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+        </div>
+
+        <!-- Manual Speed Throttle Slider -->
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>Vehicle Throttle / Cruising Speed:</span>
+            <strong id="slider-speed-val">65 km/h</strong>
+          </div>
+          <input type="range" id="vehicle-speed-slider" min="0" max="110" value="65" class="range-slider">
+          <div class="slider-ticks">
+            <span>Stop (0)</span>
+            <span>Slow (25)</span>
+            <span>City (45)</span>
+            <span>Highway (75+)</span>
+          </div>
+        </div>
+
+        <!-- Incident Injection Quick Testing -->
+        <div class="incident-test-box">
+          <div class="incident-title">
+            <i class="fa-solid fa-flask"></i> Congestion Detection Test Lab
+          </div>
+          <p class="incident-hint">Inject traffic conditions to verify real-time crowdsource detection and alternative route suggestions:</p>
+          <div class="test-btn-grid">
+            <button class="btn btn-sm btn-danger" id="btn-test-accident">
+              <i class="fa-solid fa-car-burst"></i> Inject Bottleneck / Jam
+            </button>
+            <button class="btn btn-sm btn-warning" id="btn-test-rushhour">
+              <i class="fa-solid fa-traffic-light"></i> Heavy Rush Hour
+            </button>
+            <button class="btn btn-sm btn-success" id="btn-test-clear">
+              <i class="fa-solid fa-circle-check"></i> Restore Free Flow
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Route Comparison Card (Module 7) -->
+      <div class="card route-compare-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-code-compare"></i> ROUTE COMPARISON</span>
+          <span class="badge" id="route-active-badge">Primary Active</span>
+        </div>
+        
+        <div class="route-option active" id="route-opt-primary">
+          <div class="route-opt-header">
+            <div class="route-opt-title">
+              <span class="route-indicator primary-ind"></span>
+              <strong id="primary-route-name">Primary Route (Central Corridor)</strong>
+            </div>
+            <span class="route-eta" id="primary-eta-display">14 min</span>
+          </div>
+          <div class="route-opt-details">
+            <span id="primary-dist-display"><i class="fa-solid fa-road"></i> 12.9 km</span>
+            <span id="primary-status-label" class="text-success"><i class="fa-solid fa-circle-check"></i> Free Flowing</span>
+          </div>
+        </div>
+
+        <div class="route-option" id="route-opt-alternative">
+          <div class="route-opt-header">
+            <div class="route-opt-title">
+              <span class="route-indicator alt-ind"></span>
+              <strong id="alt-route-name">Alternative (North Outer Bypass)</strong>
+            </div>
+            <span class="route-eta" id="alt-eta-display">16 min</span>
+          </div>
+          <div class="route-opt-details">
+            <span id="alt-dist-display"><i class="fa-solid fa-road"></i> 14.8 km</span>
+            <span id="alt-status-label" class="text-info"><i class="fa-solid fa-shield-halved"></i> Clear Bypass</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- CENTER / MAP PANEL -->
+    <section class="map-container-panel">
+      <!-- Interactive Google Maps Viewports (Zero-key Live Traffic + Optional Native SDK) -->
+      <div id="traffic-map"></div>
+      <div id="google-native-map" class="google-native-map"></div>
+
+      <!-- Floating Destination Search Bar & Vehicle Type Selector -->
+      <div class="map-search-overlay" id="map-search-overlay">
+        <div class="search-bar-card">
+          <div class="search-input-row">
+            <button class="search-gps-btn" id="btn-use-gps-origin" title="Snap Origin to Live Device GPS">
+              <i class="fa-solid fa-location-crosshairs"></i>
+              <span id="origin-mode-chip">GPS</span>
+            </button>
+            <div class="search-field-wrap">
+              <i class="fa-solid fa-magnifying-glass search-field-icon"></i>
+              <input
+                type="text"
+                id="destination-search-input"
+                class="destination-input"
+                placeholder="Search destination from Chitradurga (e.g., Bengaluru, Davanagere, NH-48)..."
+                autocomplete="off"
+              >
+              <button class="search-clear-btn hidden" id="btn-clear-destination" title="Clear Destination & Reset Route">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+              <div class="search-suggestions hidden" id="search-suggestions"></div>
+            </div>
+            <button class="btn-search-go" id="btn-search-destination" title="Find Route & Traffic">
+              <i class="fa-solid fa-route"></i> <span>Route</span>
+            </button>
+            <button class="btn-pick-map" id="btn-pick-on-map" title="Click anywhere on map to set destination">
+              <i class="fa-solid fa-map-pin"></i>
+            </button>
+            <a class="btn-gmaps-ext hidden" id="btn-open-gmaps-external" href="#" target="_blank" rel="noopener noreferrer" title="Open live route in Google Maps">
+              <i class="fa-brands fa-google"></i>
+            </a>
+          </div>
+
+          <!-- Vehicle Type Selector Row -->
+          <div class="vehicle-selector-row" id="vehicle-type-selector" role="group" aria-label="Select Vehicle Type">
+            <span class="vehicle-row-label"><i class="fa-solid fa-dharmachakra"></i> Vehicle:</span>
+            <button class="vehicle-chip active" data-vehicle="car" title="Car / Sedan">
+              <i class="fa-solid fa-car-side"></i> <span>Car</span>
+            </button>
+            <button class="vehicle-chip" data-vehicle="bike" title="Two-Wheeler / Motorcycle">
+              <i class="fa-solid fa-motorcycle"></i> <span>Bike</span>
+            </button>
+            <button class="vehicle-chip" data-vehicle="suv" title="SUV / Crossover">
+              <i class="fa-solid fa-car"></i> <span>SUV</span>
+            </button>
+            <button class="vehicle-chip" data-vehicle="truck" title="Heavy Truck / Cargo">
+              <i class="fa-solid fa-truck"></i> <span>Truck</span>
+            </button>
+            <button class="vehicle-chip" data-vehicle="bus" title="Bus / Transit">
+              <i class="fa-solid fa-bus"></i> <span>Bus</span>
+            </button>
+            <button class="vehicle-chip" data-vehicle="emergency" title="Emergency Vehicle">
+              <i class="fa-solid fa-truck-medical"></i> <span>Emergency</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Left Floating Controls: Map Style & Google Live Traffic -->
+      <div class="map-hud-overlay top-left">
+        <div class="map-tools-box">
+          <!-- Google Map Style Selector Dropdown -->
+          <div class="google-layer-selector">
+            <select id="map-style-select" class="map-select-input" title="Switch Google Maps Style">
+              <option value="google-traffic" selected>🗺️ Google Live Traffic</option>
+              <option value="google-satellite">🛰️ Google Satellite</option>
+              <option value="google-terrain">⛰️ Google Terrain</option>
+              <option value="google-roadmap">📍 Google Standard</option>
+              <option value="cyber-dark">🌙 Dark Mode</option>
+            </select>
+          </div>
+
+          <div class="tool-btn-group">
+            <button class="map-tool-btn active" id="btn-toggle-google-traffic" title="Toggle Google Real-Time Live Traffic Overlay">
+              <i class="fa-brands fa-google"></i>
+            </button>
+            <button class="map-tool-btn active" id="btn-center-vehicle" title="Follow User Vehicle">
+              <i class="fa-solid fa-location-arrow"></i>
+            </button>
+            <button class="map-tool-btn" id="btn-fit-network" title="View Full Network">
+              <i class="fa-solid fa-expand"></i>
+            </button>
+            <button class="map-tool-btn active" id="btn-toggle-traffic-layer" title="Toggle Crowdsourced Congestion Glow">
+              <i class="fa-solid fa-layer-group"></i>
+            </button>
+            <button class="map-tool-btn" id="btn-google-settings-tool" title="Google Maps Settings & API Key">
+              <i class="fa-solid fa-gear"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Map Legend & HUD Overlay (Top-Right) -->
+      <div class="map-hud-overlay top-right">
+        <div class="hud-box">
+          <div class="hud-title-row">
+            <div class="hud-title">GOOGLE LIVE TRAFFIC FLOW</div>
+            <span class="live-traffic-tag"><span class="blink-dot"></span> LIVE</span>
+          </div>
+
+          <div class="google-traffic-state-badge">
+            <i class="fa-brands fa-google text-cyan"></i>
+            <span>Google Traffic Layer:</span>
+            <strong id="google-traffic-state" class="text-success">ACTIVE</strong>
+          </div>
+
+          <div class="legend-row"><span class="legend-dot green"></span> Fast (&gt; 50 km/h)</div>
+          <div class="legend-row"><span class="legend-dot yellow"></span> Moderate (30 - 50 km/h)</div>
+          <div class="legend-row"><span class="legend-dot orange"></span> Heavy Congestion (15 - 30 km/h)</div>
+          <div class="legend-row"><span class="legend-dot red pulse"></span> Gridlock / Jam (&lt; 15 km/h)</div>
+          <div class="legend-divider"></div>
+          <div class="legend-row"><span class="legend-line blue-dash"></span> Recommended Alternative Route</div>
+        </div>
+      </div>
+
+      <!-- Live GPS Coordinate & Google Status Readout Bar -->
+      <div class="map-bottom-bar">
+        <div class="gps-readout-item">
+          <i class="fa-brands fa-google text-cyan"></i> <span id="hud-map-type">GOOGLE LIVE TRAFFIC</span>
+        </div>
+        <div class="gps-readout-item">
+          <i class="fa-solid fa-location-dot"></i> <span id="hud-lat">14.2287</span>, <span id="hud-lng">76.3916</span>
+        </div>
+        <div class="gps-readout-item">
+          <i class="fa-solid fa-compass"></i> <span id="hud-heading">78°</span>
+        </div>
+        <div class="gps-readout-item">
+          <i class="fa-solid fa-satellite"></i> <span id="hud-accuracy">&plusmn; 3m</span>
+        </div>
+        <div class="gps-readout-item">
+          <i class="fa-solid fa-clock"></i> <span id="hud-time">Just now</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Traffic Operations & Live Telemetry Feed (Modules 4, 5, 6, 8) -->
+    <aside class="ops-panel" id="ops-panel">
+      
+      <!-- Module 5 & 6: Road Segments Congestion Monitor -->
+      <div class="card segments-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-diagram-project"></i> ROAD SEGMENTS ANALYSIS</span>
+          <span class="badge badge-pulse" id="analyzed-segments-count">6 Segments</span>
+        </div>
+        
+        <div class="segments-list" id="segments-table-body">
+          <div class="loading-spinner"><i class="fa-solid fa-circle-notch fa-spin"></i> Analyzing traffic flow...</div>
+        </div>
+      </div>
+
+      <!-- Module 4: Live Crowdsourced Speed Telemetry Stream -->
+      <div class="card telemetry-feed-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-tower-cell"></i> CROWD TELEMETRY STREAM</span>
+          <span class="live-tag"><span class="blink-dot"></span> LIVE INGESTION</span>
+        </div>
+        <div class="telemetry-stream-container" id="telemetry-log-stream">
+          <!-- Telemetry packets dynamically stream here -->
+        </div>
+      </div>
+
+      <!-- System Diagnostic & Objectives Status -->
+      <div class="card diagnostics-card">
+        <div class="card-header">
+          <span class="card-title"><i class="fa-solid fa-list-check"></i> 8 SYSTEM MODULES STATUS</span>
+        </div>
+        <div class="modules-status-grid">
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 1. UI & Controls</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 2. GPS Tracking</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 3. Speedometer HUD</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 4. Speed Crowdsourcing</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 5. Traffic Analysis</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 6. Congestion Detection</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 7. Route Recommender</div>
+          <div class="mod-status-item"><i class="fa-solid fa-check text-success"></i> 8. Audio/Visual Alerts</div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- FULL ANALYTICS VIEW OVERLAY (Module 5 & 11) -->
+    <section class="analytics-overlay-panel" id="analytics-overlay-panel">
+      <div class="analytics-container">
+        <div class="analytics-header">
+          <h2><i class="fa-solid fa-chart-column"></i> Smart Road Flow Analytics & Performance Dashboard</h2>
+          <button class="btn btn-sm btn-outline" id="btn-close-analytics">
+            <i class="fa-solid fa-xmark"></i> Close Analytics
+          </button>
+        </div>
+
+        <div class="metrics-kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-title">Average Network Speed</div>
+            <div class="kpi-value" id="kpi-avg-speed">52.4 <small>km/h</small></div>
+            <div class="kpi-trend positive"><i class="fa-solid fa-arrow-up"></i> Within baseline</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">Active Crowd Nodes</div>
+            <div class="kpi-value" id="kpi-crowd-count">25 <small>vehicles</small></div>
+            <div class="kpi-trend neutral"><i class="fa-solid fa-signal"></i> Continuous reports</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">Congestion Incidents</div>
+            <div class="kpi-value" id="kpi-congestions">1 <small>active</small></div>
+            <div class="kpi-trend negative"><i class="fa-solid fa-triangle-exclamation"></i> Central Ave Bottleneck</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">Avg Travel Time Saved</div>
+            <div class="kpi-value" id="kpi-time-saved">14.5 <small>mins</small></div>
+            <div class="kpi-trend positive"><i class="fa-solid fa-clock"></i> Via North Bypass</div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-box">
+            <div class="chart-header">
+              <h3><i class="fa-solid fa-wave-square"></i> Real-Time Speed vs Baseline by Road Segment</h3>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-segment-speeds"></canvas>
+            </div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-header">
+              <h3><i class="fa-solid fa-timeline"></i> User Vehicle Speed History & Congestion Events</h3>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="chart-speed-history"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Google Maps Settings & Configuration Modal -->
+  <div class="modal-backdrop" id="google-settings-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-brands fa-google text-cyan"></i>
+          <span>Google Maps Platform Integration</span>
+        </div>
+        <button class="btn-icon" id="btn-close-google-modal" title="Close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="google-feature-banner">
+          <div class="g-feature-item active">
+            <i class="fa-solid fa-traffic-light text-success"></i>
+            <div>
+              <strong>Google Live Traffic Layer</strong>
+              <p>Real-time vehicle flow, incident lines, and congestion colors.</p>
+            </div>
+          </div>
+          <div class="g-feature-item active">
+            <i class="fa-solid fa-layer-group text-cyan"></i>
+            <div>
+              <strong>Google Multi-Basemaps</strong>
+              <p>Roadmap, High-Res Satellite Hybrid, and Topographic Terrain.</p>
+            </div>
+          </div>
+          <div class="g-feature-item active">
+            <i class="fa-solid fa-location-crosshairs text-purple"></i>
+            <div>
+              <strong>Crowdsourced Layer Fusion</strong>
+              <p>Project crowdsourced speeds synced over Google live tiles.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="api-key-form">
+          <label class="form-label" for="google-api-key-input">
+            Google Maps API Key (Optional for Custom Quota / SDK):
+          </label>
+          <div class="input-with-button">
+            <input type="password" id="google-api-key-input" class="text-input" placeholder="AIzaSy... (leave blank for instant live traffic)">
+            <button class="btn btn-primary btn-sm" id="btn-save-google-key">Save & Apply</button>
+          </div>
+          <span class="form-hint">
+            <i class="fa-solid fa-circle-check text-success"></i> Google Live Traffic is active out-of-the-box with zero API key requirement.
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Alert Sounds Synthesizer (Web Audio API) -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Scripts: External Libraries -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Scripts: Modular Application Logic -->
+  <script src="js/standalone-backend.js"></script>
+  <script src="js/notify.js"></script>
+  <script src="js/speedometer.js"></script>
+  <script src="js/gps.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/analysis.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
