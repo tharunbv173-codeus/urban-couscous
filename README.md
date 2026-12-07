@@ -1,7 +1,7 @@
 # SMART ROAD FLOW ANALYSIS
 ## Road Crowd Detector: A GPS-Based Real-Time Traffic Congestion Detection and Alternative Route Recommendation System
 
-A modern, full-stack, real-time web application integrating **Google Live Maps & Traffic** with crowdsourced vehicle speed monitoring, automated congestion detection, dynamic alternative routing, and audio-visual driver notification.
+A modern, full-stack, real-time web application integrating **Google Live Maps & Traffic** with crowd sourced vehicle speed monitoring, automated congestion detection, dynamic alternative routing, and audio-visual driver notification.
 
 ---
 
